@@ -22,7 +22,10 @@ jobs:
   comprehensive-tests:
     name: E2E Tests (Weather & Soil Sources)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Live-provider lane: passing R runs already took ~56 min (package install +
+    # ~50 min of provider calls), so 60 min cancelled the job whenever a
+    # provider was slow.
+    timeout-minutes: 90
     
     strategy:
       fail-fast: false
@@ -88,10 +91,11 @@ jobs:
         if: matrix.test-type == 'r'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
-          path: ~/.cache/R
-          key: ${{ runner.os }}-r-${{ matrix.r-version }}-${{ hashFiles('**/DESCRIPTION') }}
+          # setup-r installs packages into R_LIBS_USER, not ~/.cache/R.
+          path: ${{ env.R_LIBS_USER }}
+          key: ${{ runner.os }}-r-lib-${{ matrix.r-version }}-${{ env.CROPMODEL_REF }}-${{ hashFiles('.github/workflows/e2e.yml') }}
           restore-keys: |
-            ${{ runner.os }}-r-${{ matrix.r-version }}-
+            ${{ runner.os }}-r-lib-${{ matrix.r-version }}-
       
       - name: Install R system dependencies
         if: matrix.test-type == 'r'
@@ -113,7 +117,7 @@ jobs:
         env:
           GITHUB_PAT: ${{ secrets.CROPMODEL_READ_TOKEN }}
         run: |
-          R --slave -e "install.packages(c('remotes', 'doParallel', 'sf', 'terra', 'DBI', 'RSQLite'), repos=getOption('repos'))"
+          R --slave -e "p <- c('remotes', 'doParallel', 'sf', 'terra', 'DBI', 'RSQLite'); m <- setdiff(p, rownames(installed.packages())); if (length(m)) install.packages(m, repos=getOption('repos'))"
           Rscript --vanilla -e "remotes::install_github('alwinhopf/cropmodel', ref='${CROPMODEL_REF}', subdir='packages/cropmodel_data/R/cropmodeldata', upgrade='never')"
           Rscript --vanilla -e "remotes::install_github('alwinhopf/cropmodel', ref='${CROPMODEL_REF}', subdir='packages/cropmodel_runtime/R/cropmodelruntime', dependencies=FALSE, upgrade='never')"
       
