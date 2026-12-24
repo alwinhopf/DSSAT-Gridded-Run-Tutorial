@@ -766,8 +766,8 @@
       "RemoteUsername": "alwinhopf",
       "RemoteRepo": "cropmodel",
       "RemoteSubdir": "packages/cropmodel_data/R/cropmodeldata",
-      "RemoteRef": "4dd81c1c3636dd26f2b5f801af726bdfdbfcb6d9",
-      "RemoteSha": "4dd81c1c3636dd26f2b5f801af726bdfdbfcb6d9"
+      "RemoteRef": "f0b119c9dd6773c2b14b2d7ebf941ceeeac07b48",
+      "RemoteSha": "f0b119c9dd6773c2b14b2d7ebf941ceeeac07b48"
     },
     "cropmodelruntime": {
       "Package": "cropmodelruntime",
@@ -801,8 +801,8 @@
       "RemoteUsername": "alwinhopf",
       "RemoteRepo": "cropmodel",
       "RemoteSubdir": "packages/cropmodel_runtime/R/cropmodelruntime",
-      "RemoteRef": "4dd81c1c3636dd26f2b5f801af726bdfdbfcb6d9",
-      "RemoteSha": "4dd81c1c3636dd26f2b5f801af726bdfdbfcb6d9"
+      "RemoteRef": "f0b119c9dd6773c2b14b2d7ebf941ceeeac07b48",
+      "RemoteSha": "f0b119c9dd6773c2b14b2d7ebf941ceeeac07b48"
     },
     "crul": {
       "Package": "crul",
