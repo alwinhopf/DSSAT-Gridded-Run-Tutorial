@@ -367,9 +367,6 @@ all_cols <- Reduce(union, lapply(all_list, names))
 all_list <- lapply(all_list, function(d) { d[setdiff(all_cols, names(d))] <- NA; d[all_cols] })
 combined <- do.call(rbind, all_list)
 
-ANALYSIS_METHOD <- "exploratory_unweighted_sequential_additive_ANOVA"
-ANALYSIS_LIMITS <- "Point summaries are unweighted; ANOVA is order-dependent for unbalanced data and does not model repeated sites."
-message(ANALYSIS_LIMITS)
 if ("weight_ha" %in% names(combined))
   warning("Sampling weights detected: use weight_ha in a separate area-weighted regional analysis; these summaries are exploratory.")
 
@@ -389,6 +386,8 @@ out_path <- function(key, default_suffix, var) {
 
 have_ggplot <- requireNamespace("ggplot2", quietly = TRUE)
 if (have_ggplot) suppressMessages(library(ggplot2))
+
+source(file.path(PROJECT_ROOT, "r_scripts", "variance_shares.R"))
 
 # --- 8. Per response variable: summary + ANOVA variance + boxplot ----------
 for (RV in RESPONSE_VARS) {
@@ -418,6 +417,7 @@ for (RV in RESPONSE_VARS) {
   cat(sprintf("  summary  -> %s\n", sp)); print(summ, digits = 5)
 
   # ANOVA variance decomposition: share of variance attributable to each factor.
+  # Order-independent by default; ANOVA_METHOD=sequential gives the former split.
   ok <- is.finite(y)
   terms <- c()
   if (length(unique(combined$weather_source[ok])) > 1) terms <- c(terms, "weather_source")
@@ -425,14 +425,11 @@ for (RV in RESPONSE_VARS) {
   if (PERIODS_SWEPT && length(unique(combined$period[ok])) > 1) terms <- c(terms, "period")
   if (sum(ok) > length(terms) + 1 && length(terms) >= 1) {
     df <- combined[ok, ]; df$.y <- y[ok]
-    fit <- tryCatch(aov(as.formula(paste(".y ~", paste(terms, collapse = " + "))), data = df),
-                    error = function(e) NULL)
-    if (!is.null(fit)) {
-      a <- summary(fit)[[1]]; ss <- a[["Sum Sq"]]
-      labs <- sub("Residuals", "residual", trimws(rownames(a)))
-      vd <- data.frame(factor = labs, sum_sq = ss,
-                       variance_pct = round(100 * ss / sum(ss), 2),
-                       response_var = RV, method=ANALYSIS_METHOD, limitations=ANALYSIS_LIMITS, stringsAsFactors = FALSE)
+    site <- if ("point_id" %in% names(df)) df$point_id else
+      if (all(c("latitude", "longitude") %in% names(df))) paste(df$latitude, df$longitude)
+    vd <- variance_shares(df$.y, df[terms], site)
+    if (!is.null(vd)) {
+      vd$response_var <- RV
       vp <- out_path("variance_csv", "variance.csv", RV)
       write.csv(vd, vp, row.names = FALSE)
       cat(sprintf("  variance -> %s\n", vp))

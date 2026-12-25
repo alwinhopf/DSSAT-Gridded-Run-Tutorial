@@ -162,7 +162,7 @@ rerunning DSSAT. Existing-point runs use point-only maps when no boundary was lo
   new invocation. A cluster deployment must make point inputs and DSSAT support
   paths valid on its compute nodes.
 - `run_experiment.R` and `analyze_experiment.R` are exploratory R-only analysis
-  utilities. Their ordinary point summaries and sequential additive ANOVA do not
+  utilities. Their ordinary point summaries and additive ANOVA do not
   estimate area-weighted regional effects or account for repeated sites. ANOVA
   shares depend on factor order when data are unbalanced. Stratified sampling
   needs a separate area-weighted analysis using `weight_ha`; do not interpret these
@@ -1031,7 +1031,7 @@ weather/soil/run folders never collide.
 | `results/experiment_logs/<scenario>.log` | Full pipeline stdout/stderr for each combination (where to look if one fails). |
 
 (The `_<var>` infix appears only when you request more than one response variable.)
-The `*_variance.csv` / console output is a **Type-I ANOVA variance decomposition** —
+The `*_variance.csv` / console output is a **Type-II ANOVA variance decomposition** (independent of factor order) —
 the share of variance in the response attributable to each factor — a quick read
 on which input matters more, e.g.:
 
@@ -1046,6 +1046,19 @@ share of variance in final_grain_kg_ha explained:
 > `SOILGRIDS_10K`) are all keyless and valid for the 1982 US demo, so the
 > experiment runs as-is. With `reuse_existing: true` the sweep is fully
 > resumable — rerun after a crash and it picks up where it left off.
+
+### Settings that change results
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `initial_soil_water` (config.yml) | `template` | `template` keeps the FileX's SH2O for every soil, so a layer can start below one soil's wilting point and above another's field capacity. `soil_fraction` starts each layer at LL + `initial_soil_water_fraction` * (DUL - LL) of the point's own soil. |
+| `initial_soil_water_fraction` | `1.0` | One value, or one per initial-condition level of the template. |
+| `cropland_nodata` | `noncrop` | Raster gaps and the part of a cell beyond the raster count as not cropland. `exclude` leaves them out of the fraction, as before December 2026. |
+| `ANOVA_METHOD` (environment) | `typeII` | Variance shares that do not depend on factor order, with a site term. `sequential` restores the former split. |
+| `VALIDATE_INITIAL_WATER` (environment) | relative | `validate_against_observed.R` starts every soil source at the available-water fraction that the experiment's own soil had. `template` keeps the FileX's SH2O. |
+| `VALIDATE_SOIL_ANALYSIS` (environment) | off | The FileX's soil analysis describes the experiment's soil, so it is not applied to other soils. `keep` applies it to all. Initial soil nitrogen still comes from the FileX. |
+
+Delete saved cropland grids after changing `cropland_nodata` if they come from an older version.
 
 ### Deeper analysis of a sweep (`analyze_experiment.R`)
 
