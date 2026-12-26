@@ -29,13 +29,10 @@ existing study templates, input roots, caches and output folders retain their pa
 `dssat_lca_tea` remains a separate Bioenergy LCA dependency.
 
 The supported standard-driver baseline is immutable commit
-`4dd81c1c3636dd26f2b5f801af726bdfdbfcb6d9`, which includes spatial fallback and
+`be9a6c040c1975244d3bbbc72a6748ef9cef777f`, which includes spatial fallback and
 input locking. CI, requirements and R setup use this same revision; nothing tracks
-`main`. Optional `sampling_strategy` modes require the newer development sampling
-and provenance APIs, which are not included in that revision. Leave this setting
-null for the pinned installation. To use these development modes, explicitly
-install the complete local monorepo sources below. A future immutable release must
-include those changes before sampling modes can be advertised as remotely reproducible.
+`main`. The revision also contains the sampling and provenance APIs that the optional
+`sampling_strategy` modes need, and the calibration fixes of December 2026.
 
 For this workspace, install the current combined sources from the consumer folder:
 
@@ -164,7 +161,7 @@ rerunning DSSAT. Existing-point runs use point-only maps when no boundary was lo
   new invocation. A cluster deployment must make point inputs and DSSAT support
   paths valid on its compute nodes.
 - `run_experiment.R` and `analyze_experiment.R` are exploratory R-only analysis
-  utilities. Their ordinary point summaries and sequential additive ANOVA do not
+  utilities. Their ordinary point summaries and additive ANOVA do not
   estimate area-weighted regional effects or account for repeated sites. ANOVA
   shares depend on factor order when data are unbalanced. Stratified sampling
   needs a separate area-weighted analysis using `weight_ha`; do not interpret these
@@ -255,11 +252,11 @@ R packages, which install straight from GitHub (no side-by-side clones needed).
      Store the token by running `gitcreds::gitcreds_set()`. Alternatively, you can add `GITHUB_PAT=your_token_here` directly to your local `~/.Renviron` file.
    * **For Python / `pip`:**
      Ensure your Git Credential Manager is active (it will prompt for authentication if needed), or install using your PAT directly if access requires it:
-     `pip install "git+https://github.com/alwinhopf/cropmodel.git@4dd81c1c3636dd26f2b5f801af726bdfdbfcb6d9#subdirectory=packages/cropmodel_data"`
+     `pip install "git+https://github.com/alwinhopf/cropmodel.git@be9a6c040c1975244d3bbbc72a6748ef9cef777f#subdirectory=packages/cropmodel_data"`
      PAT fallback:
      Use Git Credential Manager or your configured Git credentials with `python -m pip install -r requirements.txt`.
      Use the CDS extra for Copernicus-backed weather sources:
-     `pip install "cropmodel_data[cds] @ git+https://github.com/alwinhopf/cropmodel.git@4dd81c1c3636dd26f2b5f801af726bdfdbfcb6d9#subdirectory=packages/cropmodel_data"`
+     `pip install "cropmodel_data[cds] @ git+https://github.com/alwinhopf/cropmodel.git@be9a6c040c1975244d3bbbc72a6748ef9cef777f#subdirectory=packages/cropmodel_data"`
      If using SSH, verify your SSH keys are added to your GitHub account: `ssh -T git@github.com`.
 5. **DSSAT 4.8** — install from [dssat.net](https://dssat.net) to the default
    **`C:\DSSAT48`**. The pipeline auto-detects `C:\DSSAT48\DSCSM048.EXE` on
@@ -1033,7 +1030,7 @@ weather/soil/run folders never collide.
 | `results/experiment_logs/<scenario>.log` | Full pipeline stdout/stderr for each combination (where to look if one fails). |
 
 (The `_<var>` infix appears only when you request more than one response variable.)
-The `*_variance.csv` / console output is a **Type-I ANOVA variance decomposition** —
+The `*_variance.csv` / console output is a **Type-II ANOVA variance decomposition** (independent of factor order) —
 the share of variance in the response attributable to each factor — a quick read
 on which input matters more, e.g.:
 
@@ -1048,6 +1045,19 @@ share of variance in final_grain_kg_ha explained:
 > `SOILGRIDS_10K`) are all keyless and valid for the 1982 US demo, so the
 > experiment runs as-is. With `reuse_existing: true` the sweep is fully
 > resumable — rerun after a crash and it picks up where it left off.
+
+### Settings that change results
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `initial_soil_water` (config.yml) | `template` | `template` keeps the FileX's SH2O for every soil, so a layer can start below one soil's wilting point and above another's field capacity. `soil_fraction` starts each layer at LL + `initial_soil_water_fraction` * (DUL - LL) of the point's own soil. |
+| `initial_soil_water_fraction` | `1.0` | One value, or one per initial-condition level of the template. |
+| `cropland_nodata` | `noncrop` | Raster gaps and the part of a cell beyond the raster count as not cropland. `exclude` leaves them out of the fraction, as before December 2026. |
+| `ANOVA_METHOD` (environment) | `typeII` | Variance shares that do not depend on factor order, with a site term. `sequential` restores the former split. |
+| `VALIDATE_INITIAL_WATER` (environment) | relative | `validate_against_observed.R` starts every soil source at the available-water fraction that the experiment's own soil had. `template` keeps the FileX's SH2O. |
+| `VALIDATE_SOIL_ANALYSIS` (environment) | off | The FileX's soil analysis describes the experiment's soil, so it is not applied to other soils. `keep` applies it to all. Initial soil nitrogen still comes from the FileX. |
+
+Delete saved cropland grids after changing `cropland_nodata` if they come from an older version.
 
 ### Deeper analysis of a sweep (`analyze_experiment.R`)
 
@@ -2334,3 +2344,11 @@ Relative nearest-valid searches retain the configured fine spacing in the first 
 ## Explicit sampling strategies
 
 The local drivers support `grid_anchor`, `nearest_cropland`, `cropland_centroid_snap`, and `cropland_stratified` through shared cropmodel runtime helpers. Null preserves legacy behavior. See [the study sampling guide](../Bioenergy_Model_Input_Comparison/SAMPLING_EXPERIMENT.md) for settings, weights, pilot commands and the pending immutable release pin.
+
+## Rebuild cropland masks made before December 2026
+
+The Python mask stored non-cropland as "no data", so grid cells kept only fully
+cropped blocks. The R mask counted land outside the state as non-cropland. Delete the
+saved cropland rasters and point shapefiles, rerun `landcover_raster` and
+`landcover_raster_to_gridpoints`, and rerun studies that used `crop_pct` or a minimum
+cropland fraction.

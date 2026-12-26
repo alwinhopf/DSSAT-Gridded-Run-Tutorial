@@ -55,7 +55,7 @@ def test_orchestrator_invokes_driver_on_reuse_and_excludes_partial_results(tmp_p
     (project/'r_scripts').mkdir()
     for name in ['run_experiment.R', 'config.yml']:
         shutil.copyfile(ROOT/name, project/name)
-    for name in ['scenario_completion.R', 'experiment_contract.R']:
+    for name in ['scenario_completion.R', 'experiment_contract.R', 'variance_shares.R']:
         shutil.copyfile(ROOT/'r_scripts'/name, project/'r_scripts'/name)
     # A controlled driver exercises the real subprocess/receipt/aggregation path.
     (project/'dssat_main_pipeline.R').write_text(r'''
